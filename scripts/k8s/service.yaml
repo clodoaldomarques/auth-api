@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-api
+  labels:
+    com.job.service: auth-api
+spec:
+  # O endpoint de token precisa ser alcançável antes de o cliente ter um JWT,
+  # então ele é exposto diretamente (fora do Kong autenticado).
+  type: LoadBalancer
+  ports:
+    - port: 5003
+      targetPort: 5003
+      nodePort: 31003
+  selector:
+    com.job.service: auth-api
+    tier: golang

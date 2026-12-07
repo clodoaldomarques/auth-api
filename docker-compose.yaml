@@ -1,0 +1,49 @@
+services:
+  localstack:
+    image: localstack/localstack:3
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: dynamodb
+      DEFAULT_REGION: us-east-1
+    volumes:
+      - ./scripts/docker/localstack/init.sh:/etc/localstack/init/ready.d/init.sh:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  auth-api:
+    build:
+      context: .
+      dockerfile: scripts/docker/api/Dockerfile
+    image: clodoaldomarques/auth-api:local
+    env_file: .env
+    environment:
+      AWS_ADDRESS: http://localstack:4566
+      OTEL_EXPORTER_OTLP_ENDPOINT: ""
+    ports:
+      - "5003:5003"
+    depends_on:
+      localstack:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:5003/health/live"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  seed:
+    build:
+      context: .
+      dockerfile: scripts/docker/api/Dockerfile
+    image: clodoaldomarques/auth-api:local
+    command: ["/auth-seed"]
+    env_file: .env
+    environment:
+      AWS_ADDRESS: http://localstack:4566
+    depends_on:
+      localstack:
+        condition: service_healthy
+    restart: "no"

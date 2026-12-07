@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-api
+  labels:
+    com.job.service: auth-api
+    tier: golang
+spec:
+  selector:
+    matchLabels:
+      com.job.service: auth-api
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        com.job.service: auth-api
+        tier: golang
+    spec:
+      serviceAccountName: default
+      containers:
+        - name: auth-api
+          image: clodoaldomarques/auth-api:latest
+          imagePullPolicy: "Always"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          envFrom:
+            - configMapRef:
+                name: auth-api-env
+            # JWT_SECRET e afins: criado por `make secret` (não versionado).
+            - secretRef:
+                name: auth-api-secrets
+            - secretRef:
+                name: aws-credentials
+          ports:
+            - name: auth-api
+              containerPort: 5003
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: auth-api
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: auth-api
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
