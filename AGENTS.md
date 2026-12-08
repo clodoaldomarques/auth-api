@@ -3,6 +3,7 @@
 ## Run and verify
 
 - `go test ./...` is the full suite: unit tests only (fakes), no Docker/AWS/LocalStack needed. `TestMain` in `internal/adapters/inbound/http/server` installs a noop tracer.
+- `docs/specs/` holds the Spec Kit bundle (`constitution.md`, `platform.md`, and `001`-`003`); update the affected spec when behavior or infra changes.
 - Non-interactive checks: `go build ./...`, `go vet ./...`, `go test ./... -count=1`, `make arch-check`.
 - `make test` runs `go test ./... -count=1`; `make cover` writes `cover.out` and prints per-function coverage (does not open a browser).
 - `make run` exports `.env` then runs `go run cmd/main.go`. Plain `go run ./cmd` does not load `.env`.

@@ -138,6 +138,17 @@ make arch-check
 Tests are unit-only (fakes): no Docker, AWS or LocalStack required. `TestMain` in the
 HTTP package installs a noop tracer.
 
+## Documentation
+
+Reverse-engineered specs in Spec Kit format (`spec.md`/`plan.md`/`tasks.md`) live in
+[`docs/specs/`](docs/specs/README.md), together with `constitution.md` and `platform.md`:
+
+| Spec | Scope |
+|---|---|
+| [`001-emissao-de-token`](docs/specs/001-emissao-de-token/spec.md) | Client credentials → JWT, claims and Kong contract |
+| [`002-configuracao-e-infraestrutura`](docs/specs/002-configuracao-e-infraestrutura/spec.md) | Config, `AuthTenants`, seed, Compose, Terraform and k8s |
+| [`003-observabilidade-e-arquitetura`](docs/specs/003-observabilidade-e-arquitetura/spec.md) | Health, tracing/logging, ports/adapters and `arch-check` |
+
 ## Deploy (lab)
 
 ```bash
