@@ -30,7 +30,7 @@ A suíte é `go test ./...`, somente unitária, com `testify` e fakes das portas
 
 ### VII. Infraestrutura como código, com gateway na borda
 
-`docker-compose.yaml`, `scripts/terraform/`, `scripts/k8s/` e `scripts/docker/` descrevem o ambiente. O Terraform provisiona a tabela `AuthTenants` no LocalStack e está fixado em `192.168.67.2:30002`; o Compose usa `localhost:4566` e o cluster `localstack:4566`. O Service da aplicação é `ClusterIP`; o único acesso HTTP externo é o Kong do `infra-local`, que expõe `/v1/auth/token` sem JWT.
+`docker-compose.yaml`, `scripts/terraform/`, `scripts/k8s/` e `scripts/docker/` descrevem o ambiente. No laboratório, a tabela `AuthTenants` é provisionada pelo `infra-local` (`make provision`/`make up`, via `awslocal` dentro do pod do LocalStack); o Compose usa `localhost:4566` e o cluster `localstack:4566`. O Terraform continua no repositório como referência para AWS real e está fixado em `192.168.67.2:30002`. O Service da aplicação é `ClusterIP`; o único acesso HTTP externo é o Kong do `infra-local`, que expõe `/v1/auth/token` sem JWT.
 
 ## Restrições e Convenções
 

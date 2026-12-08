@@ -30,7 +30,7 @@
 
 - Docker standalone: `make docker-up` starts LocalStack, `auth-api` and a one-shot `seed` container. `make docker-down` removes volumes (DynamoDB data included). `docker-logs service=<name>` follows one service.
 - Compose overrides `AWS_ADDRESS` to `http://localstack:4566` and disables OTEL. The `.env.example` keeps LocalStack on `localhost:4566` for non-Docker runs.
-- Kubernetes: `make apply` runs Terraform (hardcoded to LocalStack `192.168.67.2:30002`), creates/updates `auth-api-secrets`, then `kubectl apply -f scripts/k8s/`. The seed Job lives in `scripts/k8s/jobs/` so the directory apply does not rerun it; use `make seed`.
-- `make destroy` deletes the manifests and the seed Job, then destroys the Terraform table.
+- Kubernetes: `make apply` creates/updates `auth-api-secrets` and runs `kubectl apply -f scripts/k8s/`. The `AuthTenants` table is provisioned by `infra-local` (`make provision`/`make up`), not by this repo. The seed Job lives in `scripts/k8s/jobs/` so the directory apply does not rerun it; use `make seed`.
+- `make destroy` deletes the manifests and the seed Job. `scripts/terraform/` is reference-only for real AWS (still hardcoded to `192.168.67.2:30002`) and is not part of the lab lifecycle.
 - `scripts/k8s/configmap.yaml` holds non-secret env; the deployment consumes it with `envFrom` plus `auth-api-secrets` and `aws-credentials`. The image is `clodoaldomarques/auth-api:latest`; `make build`/`push` need `version=` (no default).
 - CI (`.github/workflows/ci.yml`): test job (build/vet/test/arch-check) then image job in the `DockerHub` environment. `v*` tags publish only the exact version; `latest` is published on `main` only.

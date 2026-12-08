@@ -9,7 +9,7 @@ Bundle derivado por **engenharia reversa** do código em `main` (commit `0b83c44
 | `constitution.md` | Princípios e restrições extraídos da forma como o projeto é implementado |
 | `platform.md` | Contexto técnico: stack, configuração, DynamoDB, infra local, deploy e testes |
 | `001-emissao-de-token/` | Troca de `client_id`/`client_secret` por JWT e contrato de claims com o Kong |
-| `002-configuracao-e-infraestrutura/` | Configuração, tabela `AuthTenants`, seed, Compose, Terraform e manifests k8s |
+| `002-configuracao-e-infraestrutura/` | Configuração, tabela `AuthTenants`, seed, Compose, manifests k8s e Terraform de referência |
 | `003-observabilidade-e-arquitetura/` | Health, tracing, logging, porta/adapters e a guarda `arch-check` |
 
 Cada funcionalidade segue o formato Spec Kit:
@@ -20,7 +20,7 @@ Cada funcionalidade segue o formato Spec Kit:
 
 ## Convenção das tarefas
 
-- `[x]` = comportamento **implementado** no commit de referência.
+- `[x]` = comportamento **implementado** (no commit de referência ou em mudança posterior, como o provisionamento centralizado no `infra-local`).
 - `[ ]` = lacuna ou melhoria identificada (bug conhecido, teste ausente, trabalho diferido).
 
 Os identificadores `US`, `FR`, `SC` e `T` seguem a nomenclatura do Spec Kit para permitir rastreabilidade entre spec, plano e tarefas.

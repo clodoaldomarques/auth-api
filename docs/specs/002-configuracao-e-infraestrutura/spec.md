@@ -32,11 +32,11 @@ Um operador precisa provisionar a tabela, os segredos e o Deployment, mantendo o
 
 **Por que esta prioridade**: o `auth-api` é o emissor do token e precisa estar disponível antes das APIs de negócio.
 
-**Teste independente**: `make apply`, `make seed`, depois `make token`; o token deve vir do Kong em `:30080`.
+**Teste independente**: `make up` no `infra-local` (ou `make provision` + `make apply` + `make seed`), depois `make token`; o token deve vir do Kong em `:30080`.
 
 **Cenários de aceitação**:
 
-1. **Dado** o LocalStack em `192.168.67.2:30002`, **Quando** `make apply` roda, **Então** o Terraform cria `AuthTenants`, o Secret `auth-api-secrets` é criado/atualizado e `scripts/k8s/` é aplicado.
+1. **Dado** o LocalStack no cluster, **Quando** `make provision` roda no `infra-local`, **Então** a tabela `AuthTenants` é criada de forma idempotente; **Quando** `make apply` roda no `auth-api`, **Então** o Secret `auth-api-secrets` é criado/atualizado e `scripts/k8s/` é aplicado.
 2. **Dado** o Deployment no ar, **Quando** o Kong recebe `POST /v1/auth/token`, **Então** a requisição chega ao Service `auth-api:5003` **sem** exigir JWT e com rate limiting global.
 3. **Dado** o Service `auth-api`, **Quando** inspecionado, **Então** é `ClusterIP`; não há NodePort para a aplicação.
 4. **Dado** o `JWT_SECRET` vazio no boot, **Quando** o container inicia, **Então** o `main` aborta com `logger.Fatal`.
@@ -62,8 +62,8 @@ Um operador precisa (re)criar os dois tenants demo de forma repetível.
 ### Casos Limite
 
 - `AUTH_TENANTS_TABLE` e `TOKEN_TTL_SECONDS` têm defaults; `JWT_SECRET` não tem e é obrigatório.
-- O Terraform cria a tabela com `PROVISIONED` 5/5; o hook do Compose cria com `PAY_PER_REQUEST`. O contrato observável (hash key `client_id`) é o mesmo, mas a capacidade difere por ambiente.
-- O provider Terraform e o `apply.sh` estão fixos em `192.168.67.2:30002`; Compose usa `localhost:4566` e o cluster `localstack:4566`.
+- O `infra-local` cria a tabela com `PAY_PER_REQUEST` via `awslocal`; o Terraform de referência usa `PROVISIONED` 5/5 e o hook do Compose também usa `PAY_PER_REQUEST`. O contrato observável (hash key `client_id`) é o mesmo, mas a capacidade difere.
+- O provider Terraform e o `apply.sh` estão fixos em `192.168.67.2:30002` e são referência para AWS real; o fluxo do lab não depende desse IP, pois o `awslocal` roda dentro do pod (`localstack:4566`).
 - O Compose desliga o OTel (`OTEL_EXPORTER_OTLP_ENDPOINT=""`); no cluster o endpoint é `otel:4317`.
 - O `seed` não está em `scripts/k8s/` (que é aplicado por diretório); ele vive em `scripts/k8s/jobs/` e é disparado por `make seed`.
 - O Secret `aws-credentials` é pré-requisito externo; o `auth-api` não o cria.
@@ -75,7 +75,7 @@ Um operador precisa (re)criar os dois tenants demo de forma repetível.
 
 - **FR-001**: O sistema DEVE ler `APP_PORT` (padrão `5003`), `AUTH_TENANTS_TABLE` (`AuthTenants`), `TOKEN_TTL_SECONDS` (`3600`) e as variáveis AWS via `config.New()` singleton.
 - **FR-002**: O sistema DEVE abortar no boot quando `JWT_SECRET` estiver vazio.
-- **FR-003**: O sistema DEVE provisionar a tabela `AuthTenants` com hash key `client_id` via Terraform no fluxo de cluster.
+- **FR-003**: O `infra-local` DEVE provisionar a tabela `AuthTenants` com hash key `client_id` via `awslocal` no fluxo do lab; o Terraform do `auth-api` permanece como referência para AWS real.
 - **FR-004**: O ambiente Compose DEVE criar a mesma tabela via hook `ready.d` do LocalStack.
 - **FR-005**: O seed DEVE gravar os dois tenants demo com `client_id`, `org_id`, hash bcrypt, `active` e timestamps RFC3339.
 - **FR-006**: O seed DEVE ser repetível sem criar itens duplicados.
@@ -101,7 +101,7 @@ Um operador precisa (re)criar os dois tenants demo de forma repetível.
 ### Resultados Mensuráveis
 
 - **SC-001**: `make docker-up` sobe o ambiente e o endpoint responde `200` com os tenants demo sem passos manuais de criação de tabela.
-- **SC-002**: `make apply` provisiona a tabela e aplica os manifests sem erro quando o LocalStack está no IP esperado.
+- **SC-002**: `make provision` recria a tabela e os demais recursos do lab de forma idempotente, e `make apply` aplica os manifests sem erro.
 - **SC-003**: 100% das chamadas de token no cluster passam pelo Kong; não há NodePort da aplicação.
 - **SC-004**: Nenhum valor de `JWT_SECRET` aparece no repositório; somente no Secret do cluster e no `.env` local (gitignored).
 - **SC-005**: Duas execuções consecutivas do seed mantêm exatamente dois tenants demo.
@@ -109,7 +109,7 @@ Um operador precisa (re)criar os dois tenants demo de forma repetível.
 
 ## Suposições
 
-- O LocalStack está acessível no endereço fixo configurado no Terraform durante o `make apply`.
+- O LocalStack está no ar no cluster (`deployment/localstack`) durante `make provision`; o provisionamento roda dentro do pod e não depende do IP do Minikube.
 - O Secret `aws-credentials` já existe no namespace.
 - O Kong do `infra-local` está aplicado e possui os consumidores correspondentes aos `org_id` dos tenants.
 - O ambiente é local e controlado; as credenciais de demonstração não são reutilizadas fora do lab.

@@ -49,7 +49,9 @@ secret:
 		--from-literal=JWT_SECRET=$(JWT_SECRET) \
 		--dry-run=client -o yaml | kubectl apply -f -
 
-apply: terraform secret
+# Aplica somente os manifests. Os recursos AWS do lab são provisionados pelo
+# infra-local (`make provision`); o Terraform abaixo é referência para AWS real.
+apply: secret
 	kubectl apply -f scripts/k8s/
 
 # Reprovisiona os dois tenants de demonstração no DynamoDB.
@@ -61,7 +63,6 @@ seed:
 destroy:
 	kubectl delete -f scripts/k8s/ --ignore-not-found
 	kubectl delete job auth-api-seed --ignore-not-found
-	terraform -chdir=scripts/terraform/ destroy -auto-approve
 
 reload: destroy apply
 

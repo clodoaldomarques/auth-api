@@ -60,9 +60,9 @@ O hook `scripts/docker/localstack/init.sh` cria a tabela `AuthTenants` de forma 
 
 - `make build version=<tag>` constrói a imagem com `scripts/docker/api/Dockerfile`, que gera `/auth-api` e `/auth-seed`.
 - `make push version=<tag>` publica `<tag>` e `latest`.
-- `make apply` executa o Terraform (tabela `AuthTenants`), cria/atualiza o Secret `auth-api-secrets` a partir de `JWT_SECRET` e aplica `scripts/k8s/`.
+- `make apply` cria/atualiza o Secret `auth-api-secrets` a partir de `JWT_SECRET` e aplica `scripts/k8s/`. A tabela `AuthTenants` é provisionada pelo `infra-local` (`make provision`, parte de `make up`), que roda `awslocal` dentro do pod do LocalStack.
 - `make seed` recria o Job `auth-api-seed`; `make token` pede um token via Kong (`http://<minikube-ip>:30080/v1/auth/token`).
-- O Terraform em `scripts/terraform/` está fixado em `192.168.67.2:30002` (provider e espera com `nc` no `apply.sh`), diferente do Compose (`localhost:4566`) e do cluster (`localstack:4566`).
+- O Terraform em `scripts/terraform/` permanece como referência para AWS real e está fixado em `192.168.67.2:30002` (provider e espera com `nc` no `apply.sh`); ele não faz parte do ciclo do laboratório.
 - `scripts/k8s/configmap.yaml` fornece `auth-api-env`; o Deployment consome também `auth-api-secrets` e `aws-credentials`, roda com probe de liveness/readiness e imagem `clodoaldomarques/auth-api:latest`.
 - O Service é `ClusterIP` na porta `5003`; o Kong do `infra-local` expõe `POST /v1/auth/token` sem `jwt` e mantém o rate limiting global.
 
@@ -86,7 +86,7 @@ CI (`.github/workflows/ci.yml`): job `test` (build, vet, test, arch-check) e job
 - A rota de token não tem `aud` nem `jti`; não há revogação, refresh token ou rotação de segredo no serviço.
 - `TOKEN_TTL_SECONDS` não é validado: `0` produz `exp == iat` e token imediatamente expirado.
 - `Issuer` usa `time.Now()` (não UTC) para `iat`/`exp`; como os claims são Unix, o efeito é apenas cosmético.
-- O Terraform fixa o IP do LocalStack; em outro ambiente é preciso ajustar `scripts/terraform/provider.tf` e `apply.sh`.
-- O `cmd/seed` exige que a tabela exista antes da execução; no Compose o hook do LocalStack garante isso, no cluster o `make apply` roda o Terraform antes.
+- O Terraform de referência fixa o IP do LocalStack; em outro ambiente é preciso ajustar `scripts/terraform/provider.tf` e `apply.sh`.
+- O `cmd/seed` exige que a tabela exista antes da execução; no Compose o hook do LocalStack garante isso, no cluster o `make provision`/`make up` do `infra-local` garante isso.
 - O seed regenera o hash bcrypt a cada execução (salt aleatório) e sobrescreve os mesmos itens; a operação é idempotente em termos de conteúdo lógico, não de bytes.
 - Não há rate limiting nem lockout dentro do `auth-api`; a proteção do endpoint público vem do plugin global `rate-limiting` do Kong.

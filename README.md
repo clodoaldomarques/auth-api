@@ -151,16 +151,21 @@ Reverse-engineered specs in Spec Kit format (`spec.md`/`plan.md`/`tasks.md`) liv
 
 ## Deploy (lab)
 
+The lab resources (`AuthTenants`) are owned by `infra-local`, which runs
+`make provision` (part of `make up`) inside the LocalStack pod. `scripts/terraform/`
+stays in this repo as a reference for real AWS and is no longer part of the lab flow.
+
 ```bash
-make apply              # terraform (AuthTenants) + secret + kubectl apply
+make apply              # auth-api-secrets + kubectl apply
 make seed               # runs the seed Job
 make token              # POST /v1/auth/token via Kong (NodePort 30080)
 ```
 
-`make apply` expects LocalStack at `192.168.67.2:30002` (see `infra-local`). The
-Service is `ClusterIP`; Kong exposes `POST /v1/auth/token` without the `jwt`
-plugin because clients need a token before they can call anything else. Every
-other application route goes through Kong with JWT validation.
+Or, from `infra-local`: `make up` runs the whole chain (infra, resources, apps
+and the auth seed). The Service is `ClusterIP`; Kong exposes
+`POST /v1/auth/token` without the `jwt` plugin because clients need a token
+before they can call anything else. Every other application route goes through
+Kong with JWT validation.
 
 ## Security notes
 

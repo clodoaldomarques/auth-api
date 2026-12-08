@@ -8,7 +8,7 @@
 
 ## Resumo
 
-Montar o ambiente do emissor de token em três formas: Compose (LocalStack + serviço + seed), Minikube (Terraform + Deployment + Service `ClusterIP`) e gateway (rota pública de token no Kong). A configuração é lida por um singleton; segredos vêm de `.env` ou Secret e nunca são versionados.
+Montar o ambiente do emissor de token em três formas: Compose (LocalStack + serviço + seed), Minikube (`infra-local` provisiona os recursos; este repo aplica Deployment + Service `ClusterIP`) e gateway (rota pública de token no Kong). A configuração é lida por um singleton; segredos vêm de `.env` ou Secret e nunca são versionados.
 
 ## Contexto Técnico
 
@@ -16,7 +16,7 @@ Montar o ambiente do emissor de token em três formas: Compose (LocalStack + ser
 
 **Dependências principais**: Echo, AWS SDK v2, core-sdk (config AWS/OTel)
 
-**Armazenamento**: DynamoDB `AuthTenants` (LocalStack local; IP fixo no Terraform)
+**Armazenamento**: DynamoDB `AuthTenants` (provisionado pelo `infra-local` via `awslocal`; Terraform de referência com IP fixo)
 
 **Testes**: não há teste de infraestrutura; a verificação é manual via Compose/Minikube
 
@@ -26,7 +26,7 @@ Montar o ambiente do emissor de token em três formas: Compose (LocalStack + ser
 
 **Metas de desempenho**: não declaradas
 
-**Restrições**: Terraform fixo em `192.168.67.2:30002`; Service `ClusterIP`; token público apenas no Kong
+**Restrições**: recursos do lab provisionados pelo `infra-local`; Terraform fixo em `192.168.67.2:30002` apenas como referência; Service `ClusterIP`; token público apenas no Kong
 
 **Escopo**: 1 tabela, 1 ConfigMap, 2 Secrets, 1 Deployment, 1 Service, 1 seed Job, 1 rota Kong
 
@@ -40,7 +40,7 @@ Montar o ambiente do emissor de token em três formas: Compose (LocalStack + ser
 | IV. Configuração singleton | Passa | `config.New()` com `sync.Once` |
 | V. Observabilidade no request | Passa | `otel:4317` no ConfigMap do cluster |
 | VI. Testes determinísticos | Passa (escopo) | infra validada manualmente, não na suíte |
-| VII. Infra como código | Passa | Compose, Terraform, manifests e Makefile |
+| VII. Infra como código | Passa | Compose, Terraform de referência, manifests, Makefiles e `infra-local/scripts/localstack/provision.sh` |
 
 ## Estrutura do Projeto
 
@@ -62,9 +62,10 @@ cmd/seed/main.go                      # tenants demo, bcrypt e PutItem
 docker-compose.yaml                   # LocalStack + auth-api + seed
 scripts/docker/api/Dockerfile         # /auth-api e /auth-seed
 scripts/docker/localstack/init.sh     # cria AuthTenants (ready.d)
-scripts/terraform/dynamo.tf           # tabela AuthTenants
-scripts/terraform/provider.tf         # endpoint fixo 192.168.67.2:30002
-scripts/terraform/apply.sh            # espera LocalStack com nc
+scripts/terraform/dynamo.tf           # tabela AuthTenants (referência para AWS real)
+scripts/terraform/provider.tf         # endpoint fixo 192.168.67.2:30002 (referência)
+scripts/terraform/apply.sh            # espera LocalStack com nc (referência)
+../infra-local/scripts/localstack/provision.sh # provisiona AuthTenants no lab
 scripts/k8s/configmap.yaml            # auth-api-env
 scripts/k8s/deployment.yaml           # Deployment + probes
 scripts/k8s/service.yaml              # ClusterIP 5003
@@ -81,7 +82,7 @@ Makefile                              # docker-up, run, apply, secret, seed, tok
 - **Service `ClusterIP`**: o único caminho HTTP externo é o Kong. Chamadas diretas ao pod ficam restritas a debug/port-forward.
 - **Rota pública de token**: o service `auth-api` no Kong não recebe `jwt`/`request-transformer`; os plugins globais (`correlation-id`, `rate-limiting`) continuam valendo.
 - **Seed fora do apply**: `make seed` recria o Job com `--ignore-not-found`, aplica e aguarda conclusão; isso evita rodar o seed em todo deploy.
-- **Tabela por ambiente**: Compose usa o hook do LocalStack (`PAY_PER_REQUEST`); Terraform provisiona `PROVISIONED` 5/5. O contrato de chave é idêntico.
+- **Tabela por ambiente**: no lab, o `infra-local` usa `awslocal` (`PAY_PER_REQUEST`) e roda a cada `make up`, porque o LocalStack community não persiste estado; o Compose usa o hook `ready.d`; o Terraform de referência usa `PROVISIONED` 5/5. O contrato de chave é idêntico.
 - **Imagem única**: o Dockerfile compila os dois binários e o Job sobrescreve o comando para `/auth-seed`.
 - **Segredos demo**: `AUTH_DEMO_SECRET`/`AUTH_DEMO_SECRET_2` ficam no `.env` local e no `auth-api-secrets` do cluster; não são valores de produção.
 
@@ -89,8 +90,8 @@ Makefile                              # docker-up, run, apply, secret, seed, tok
 
 | Desvio | Por que existe | Alternativa mais simples considerada |
 |---|---|---|
-| Terraform com IP fixo do Minikube | Padrão copiado dos outros repos do lab | Variável `LOCALSTACK_ENDPOINT` |
-| Capacidade da tabela difere entre Compose e Terraform | Hook local usa `PAY_PER_REQUEST`; IaC usa 5/5 | Alinhar os dois em `PAY_PER_REQUEST` |
+| Terraform com IP fixo do Minikube | Mantido como referência para AWS real | Variável `LOCALSTACK_ENDPOINT` |
+| Capacidade da tabela difere entre lab, Compose e Terraform | `awslocal`/hook usam `PAY_PER_REQUEST`; IaC usa 5/5 | Alinhar todos em `PAY_PER_REQUEST` |
 | Seed no mesmo Secret da aplicação | Simplicidade do lab | Secret separado só com segredos demo |
 | Sem teste automatizado de infra | Custo alto no lab | Teste de fumaça opcional no CI |
-| `make apply` destrutivo no destroy | Padrão dos repos irmãos | Separar apply/cleanup |
+| `make destroy` remove só manifests; recursos do lab são do `infra-local` | Separação de responsabilidade | Comando único de teardown |
