@@ -5,13 +5,12 @@ metadata:
   labels:
     com.job.service: auth-api
 spec:
-  # O endpoint de token precisa ser alcançável antes de o cliente ter um JWT,
-  # então ele é exposto diretamente (fora do Kong autenticado).
-  type: LoadBalancer
+  # O endpoint de token é exposto pelo Kong em /v1/auth/token, sem JWT,
+  # porque o cliente ainda não possui credencial.
+  type: ClusterIP
   ports:
     - port: 5003
       targetPort: 5003
-      nodePort: 31003
   selector:
     com.job.service: auth-api
     tier: golang

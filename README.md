@@ -143,12 +143,13 @@ HTTP package installs a noop tracer.
 ```bash
 make apply              # terraform (AuthTenants) + secret + kubectl apply
 make seed               # runs the seed Job
-make token              # POST /v1/auth/token via NodePort 31003
+make token              # POST /v1/auth/token via Kong (NodePort 30080)
 ```
 
 `make apply` expects LocalStack at `192.168.67.2:30002` (see `infra-local`). The
-service is exposed as `LoadBalancer` on NodePort `31003` because clients need a
-token before they can call anything behind Kong.
+Service is `ClusterIP`; Kong exposes `POST /v1/auth/token` without the `jwt`
+plugin because clients need a token before they can call anything else. Every
+other application route goes through Kong with JWT validation.
 
 ## Security notes
 
@@ -156,4 +157,4 @@ token before they can call anything behind Kong.
   mint a token for any tenant. Production should use one secret per tenant or RS256
   (`auth-api` holds the private key, Kong consumes the public key).
 - Client secrets are bcrypt hashes; rotation means replacing `client_secret_hash`.
-- The token endpoint is intentionally outside the authenticated Kong gateway.
+- The token endpoint is intentionally the only route without JWT in the Kong gateway; rate limiting still applies.

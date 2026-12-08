@@ -23,7 +23,7 @@
 
 - This repo deliberately implements the "simple" HS256 path: one shared `JWT_SECRET` for all demo tenants. It is lab-only; a holder of the secret can mint tokens for any tenant. Do not present it as production-ready.
 - Never commit `JWT_SECRET`, `.env`, Terraform state or `auth-api-secrets`. The k8s manifests reference the Secret; `make secret` creates it from `JWT_SECRET`.
-- The token endpoint is exposed directly on NodePort `31003`, outside Kong, because it must be reachable before authentication.
+- The token endpoint is reachable through Kong at `/v1/auth/token` (NodePort `30080`) **without** the `jwt` plugin, because clients need a token before they can authenticate. The Service itself is `ClusterIP`; do not point clients at the pod directly.
 
 ## Local infra and deploy
 
