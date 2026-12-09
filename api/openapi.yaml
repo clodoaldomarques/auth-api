@@ -1,0 +1,195 @@
+openapi: 3.1.0
+info:
+  title: Auth API
+  version: 1.0.0-as-is
+  summary: Emissão de token JWT para os serviços do workspace.
+  description: >-
+    Contrato HTTP derivado de docs/specs/001-emissao-de-token e do handler em
+    internal/adapters/inbound/http/auth/handler.go. O endpoint de token é público
+    no Kong porque o cliente ainda não possui credencial; as demais APIs validam
+    o JWT emitido aqui na borda.
+  contact:
+    name: Clodoaldo Marques
+    url: https://github.com/clodoaldomarques/auth-api
+servers:
+  - url: http://localhost:30080
+    description: Kong do laboratório (ingresso HTTP; /v1/auth/token é público)
+  - url: http://localhost:5003
+    description: Serviço direto (make run)
+tags:
+  - name: health
+    description: Probes do Kubernetes; não são roteadas pelo Kong
+  - name: auth
+    description: Troca de credenciais de cliente por token
+paths:
+  /health/live:
+    get:
+      tags:
+        - health
+      operationId: liveness
+      summary: Verifica se o processo está ativo
+      description: Não consulta dependências externas. Acesso direto ao pod.
+      security: []
+      responses:
+        '200':
+          description: Processo ativo
+  /health/ready:
+    get:
+      tags:
+        - health
+      operationId: readiness
+      summary: Verifica o acesso ao DynamoDB
+      description: >-
+        Executa DescribeTable na tabela de tenants com timeout de 500 ms.
+        Acesso direto ao pod.
+      security: []
+      responses:
+        '200':
+          description: Dependência disponível
+        '503':
+          description: DynamoDB indisponível ou timeout
+  /v1/auth/token:
+    post:
+      tags:
+        - auth
+      operationId: createToken
+      summary: Emite um token JWT
+      description: >-
+        Valida client_id e client_secret contra a tabela AuthTenants e devolve um
+        JWT HS256. Todas as falhas de credencial usam a mesma resposta 401 para
+        não revelar se o cliente existe, está inativo ou errou o segredo.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+            example:
+              client_id: demo-client
+              client_secret: demo-secret
+      responses:
+        '200':
+          description: Token emitido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              example:
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                token_type: Bearer
+                expires_in: 3600
+                org_id: TN-12345678
+        '400':
+          description: Corpo inválido ou campos obrigatórios ausentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidBody:
+                  summary: JSON inválido
+                  value:
+                    code: ERR0001
+                    error: invalid request body
+                missingFields:
+                  summary: client_id ou client_secret ausente
+                  value:
+                    code: ERR0002
+                    error: client_id and client_secret are required
+        '401':
+          description: Credencial inválida, tenant inativo ou tenant inexistente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: ERR0003
+                error: invalid credentials
+        '500':
+          description: Falha interna ao consultar o tenant ou emitir o token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: ERR0004
+                error: internal error
+components:
+  parameters:
+    CorrelationId:
+      name: x-cid
+      in: header
+      required: false
+      description: >-
+        Correlation id gerado/propagado pelo Kong (plugin correlation-id). O
+        auth-api não o consome no fluxo atual.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    TokenRequest:
+      type: object
+      required:
+        - client_id
+        - client_secret
+      properties:
+        client_id:
+          type: string
+          minLength: 1
+          description: Identificador público do cliente; espaços nas pontas são removidos.
+          example: demo-client
+        client_secret:
+          type: string
+          minLength: 1
+          writeOnly: true
+          description: Segredo do cliente; comparado com o hash bcrypt armazenado.
+          example: demo-secret
+    TokenResponse:
+      type: object
+      required:
+        - access_token
+        - token_type
+        - expires_in
+        - org_id
+      properties:
+        access_token:
+          type: string
+          description: >-
+            JWT HS256 com iss = org_id, sub = client_id, iat e exp. O Kong valida
+            a assinatura e a expiração e injeta x-tenant a partir do consumidor.
+        token_type:
+          type: string
+          enum:
+            - Bearer
+        expires_in:
+          type: integer
+          format: int64
+          description: Validade do token em segundos (TOKEN_TTL_SECONDS).
+          example: 3600
+        org_id:
+          type: string
+          description: Organização dona do cliente; também é o issuer do token.
+          example: TN-12345678
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - error
+      properties:
+        code:
+          type: string
+          enum:
+            - ERR0001
+            - ERR0002
+            - ERR0003
+            - ERR0004
+          description: >-
+            ERR0001 corpo inválido; ERR0002 campos ausentes; ERR0003 credencial
+            inválida; ERR0004 falha interna.
+        error:
+          type: string
+          description: Mensagem estável e sem detalhes de credencial.
+          example: invalid credentials

@@ -11,6 +11,7 @@ Bundle derivado por **engenharia reversa** do código em `main` (commit `0b83c44
 | `001-emissao-de-token/` | Troca de `client_id`/`client_secret` por JWT e contrato de claims com o Kong |
 | `002-configuracao-e-infraestrutura/` | Configuração, tabela `AuthTenants`, seed, Compose, manifests k8s e Terraform de referência |
 | `003-observabilidade-e-arquitetura/` | Health, tracing, logging, porta/adapters e a guarda `arch-check` |
+| [`api/openapi.yaml`](../../api/openapi.yaml) | Contrato HTTP legível por máquina: `/v1/auth/token` e health |
 
 Cada funcionalidade segue o formato Spec Kit:
 
