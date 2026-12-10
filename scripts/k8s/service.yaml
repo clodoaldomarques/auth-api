@@ -5,8 +5,8 @@ metadata:
   labels:
     com.job.service: auth-api
 spec:
-  # O endpoint de token é exposto pelo Kong em /v1/auth/token, sem JWT,
-  # porque o cliente ainda não possui credencial.
+  # O endpoint de token é exposto pelo Kong em /auth-api/v1/auth/token, sem
+  # JWT, porque o cliente ainda não possui credencial.
   type: ClusterIP
   ports:
     - port: 5003

@@ -68,7 +68,7 @@ reload: destroy apply
 
 # Pede um token ao auth-api através do Kong (NodePort 30080).
 token:
-	curl -s -X POST "http://$$(minikube ip):30080/v1/auth/token" \
+	curl -s -X POST "http://$$(minikube ip):30080/auth-api/v1/auth/token" \
 		-H 'Content-Type: application/json' \
 		-d '{"client_id":"demo-client","client_secret":"$(DEMO_SECRET)"}'
 

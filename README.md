@@ -158,14 +158,14 @@ stays in this repo as a reference for real AWS and is no longer part of the lab 
 ```bash
 make apply              # auth-api-secrets + kubectl apply
 make seed               # runs the seed Job
-make token              # POST /v1/auth/token via Kong (NodePort 30080)
+make token              # POST /auth-api/v1/auth/token via Kong (NodePort 30080)
 ```
 
 Or, from `infra-local`: `make up` runs the whole chain (infra, resources, apps
 and the auth seed). The Service is `ClusterIP`; Kong exposes
-`POST /v1/auth/token` without the `jwt` plugin because clients need a token
-before they can call anything else. Every other application route goes through
-Kong with JWT validation.
+`POST /auth-api/v1/auth/token` without the `jwt` plugin because clients need a
+token before they can call anything else. Every other application route goes
+through Kong with JWT validation.
 
 ## Security notes
 

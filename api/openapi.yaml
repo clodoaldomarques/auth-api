@@ -13,7 +13,7 @@ info:
     url: https://github.com/clodoaldomarques/auth-api
 servers:
   - url: http://localhost:30080
-    description: Kong do laboratório (ingresso HTTP; /v1/auth/token é público)
+    description: Kong do laboratório (ingresso HTTP; prefixo /auth-api; /v1/auth/token é público)
   - url: http://localhost:5003
     description: Serviço direto (make run)
 tags:
